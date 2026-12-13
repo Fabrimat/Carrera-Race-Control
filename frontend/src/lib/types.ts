@@ -222,6 +222,8 @@ export interface RaceState {
 interface EventBase {
   at: string
   race_time_ms: number
+  /** Client-only: who drove each car when the event arrived (address -> driver name). */
+  drivers?: Record<number, string>
 }
 export type RaceEvent =
   | (EventBase & { type: 'race_started'; mode: RaceMode; addresses: number[] })

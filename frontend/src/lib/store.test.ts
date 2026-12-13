@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { dispatchMessage } from './ws'
 import { emptyConnection, emptyRace, reduceMessage, useStore, type LiveState } from './store'
-import { raceState } from '../test/fixtures'
+import { car, raceState } from '../test/fixtures'
+import { describeEvent } from '../components/EventLog'
+import { translate } from '../i18n'
 import type { CommentaryLine, SettingsResponse } from './types'
 
 const line = (id: string): CommentaryLine => ({
@@ -54,6 +56,36 @@ describe('reduceMessage', () => {
     expect(out.assignments).toEqual({ '2': 'anna' })
     expect(out.armedDriverId).toBeNull()
     expect(out.lastAssignment?.address).toBe(2)
+  })
+
+  it('names in the log the driver who was at the wheel, even after a swap', () => {
+    const lap = (address: number) => ({
+      type: 'event' as const,
+      data: { type: 'lap_completed' as const, at: 't', race_time_ms: 0, address, lap_number: 1, lap_ms: 5000, position: null, valid: true },
+    })
+    const cars = (who: string | null) => [car({ address: 2, name: 'Car 3', driver_name: who }), car({ address: 0, name: 'Car 1' })]
+    let s: LiveState = { ...base(), race: raceState({ cars: cars('Anna') }) }
+    s = { ...s, ...reduceMessage(s, lap(2)) }
+    s = { ...s, ...reduceMessage(s, lap(0)) }
+    s = { ...s, race: raceState({ cars: cars('Luca') }) } // Luca takes car 3 over
+    s = { ...s, ...reduceMessage(s, lap(2)) }
+    const t = (k: Parameters<typeof translate>[1], p?: Parameters<typeof translate>[2]) => translate('en', k, p)
+    const text = s.events.map((e) => describeEvent(e, s.race.cars, t, (ms) => String(ms)))
+    expect(text[0]).toContain('Anna')
+    expect(text[0]).not.toContain('Car 3')
+    expect(text[1]).toContain('Car 1') // no driver: the car's name
+    expect(text[2]).toContain('Luca')
+  })
+
+  it('keeps the car name in a driver_assigned line', () => {
+    const s: LiveState = { ...base(), race: raceState({ cars: [car({ address: 2, name: 'Car 3' })] }) }
+    const out = reduceMessage(s, {
+      type: 'event',
+      data: { type: 'driver_assigned', at: 't', race_time_ms: 0, address: 2, driver_id: 'anna', driver_name: 'Anna', method: 'manual' },
+    })
+    const e = out.events![0]
+    const text = describeEvent(e, s.race.cars, (k, p) => translate('en', k, p), String)
+    expect(text).toBe('Anna is driving Car 3')
   })
 
   it('applies a snapshot', () => {
