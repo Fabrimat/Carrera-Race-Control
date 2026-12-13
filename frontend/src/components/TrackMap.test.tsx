@@ -212,8 +212,17 @@ describe('TrackMap', () => {
 })
 
 describe('stepDot', () => {
-  it('snaps forward on a new crossing', () => {
-    expect(stepDot(0.2, 0.3, 16, true)).toBe(0.3)
+  it('glides to a nearby sensor on a new crossing instead of jumping', () => {
+    const n = stepDot(0.25, 0.3, 16, true)
+    expect(n).toBeGreaterThan(0.25)
+    expect(n).toBeLessThan(0.3)
+    // well within a second it is there
+    let s = 0.25
+    for (let i = 0; i < 40; i++) s = stepDot(s, 0.3, 16, i === 0)
+    expect(s).toBeCloseTo(0.3, 3)
+  })
+  it('jumps forward on a new crossing far ahead', () => {
+    expect(stepDot(0.1, 0.5, 16, true)).toBe(0.5)
   })
   it('eases forward without overshooting', () => {
     const n = stepDot(0.2, 0.3, 16, false)
@@ -228,7 +237,8 @@ describe('stepDot', () => {
   it('crosses the line smoothly from 0.99 to 0.01', () => {
     const n = stepDot(0.99, 0.01, 1000, false)
     expect(n === 0 || n > 0.99 || n < 0.02).toBe(true)
-    expect(stepDot(0.99, 0.01, 16, true)).toBe(0.01)
+    const snapped = stepDot(0.99, 0.01, 16, true)
+    expect(snapped > 0.99 || snapped < 0.01).toBe(true)
   })
 })
 

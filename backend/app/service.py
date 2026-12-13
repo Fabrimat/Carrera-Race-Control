@@ -1327,6 +1327,20 @@ class RaceController:
             else []
         )
         self.engine.set_declared_sensors(sensors)
+        self._sync_simulated_check_lanes()
+
+    def _sync_simulated_check_lanes(self) -> None:
+        """A connected simulator follows the layout's sensors (drawn or moved after connecting)."""
+        track = getattr(self, "_track", None)  # also called from __init__, before it exists
+        if track is None or self.config.replay_file is not None:
+            return
+        setter = getattr(track, "set_check_lanes", None)
+        if setter is None:
+            return
+        try:
+            setter(self._simulated_check_lanes())
+        except ValueError:
+            log.warning("layout sensors cannot be simulated as Check Lanes, keeping the old ones")
 
     def list_layouts(self) -> list[TrackLayout]:
         return self.store.list_layouts()

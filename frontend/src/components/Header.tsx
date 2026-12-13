@@ -28,7 +28,11 @@ export function LanguageSwitcher() {
       useStore.setState({ language: lang })
       return
     }
-    await guarded(() => saveSettings((s) => ({ ...s, ui_language: lang })))
+    // The header switch is "the app's language": the commentary follows it (its defaults
+    // differ, English UI and Italian commentary). Settings can still pick them separately.
+    await guarded(() =>
+      saveSettings((s) => ({ ...s, ui_language: lang, commentary: { ...s.commentary, language: lang } })),
+    )
   }
   return (
     <select
