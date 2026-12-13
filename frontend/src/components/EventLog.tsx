@@ -10,8 +10,10 @@ export function describeEvent(
   t: TFunction,
   lap: (ms: number) => string,
 ): string {
-  const name = (addr: number | null) =>
+  const carName = (addr: number | null) =>
     cars.find((c) => c.address === addr)?.name ?? `#${(addr ?? 0) + 1}`
+  // The driver at the wheel when it happened (stamped on arrival), else the car.
+  const name = (addr: number | null) => (addr !== null && e.drivers?.[addr]) || carName(addr)
   switch (e.type) {
     case 'race_started':
       return t('event.race_started', { mode: t(`mode.${e.mode}`) })
@@ -51,7 +53,7 @@ export function describeEvent(
         ? t('event.false_start')
         : t('event.false_start_car', { name: name(e.address) })
     case 'driver_assigned':
-      return t('event.driver_assigned', { driver: e.driver_name, name: name(e.address) })
+      return t('event.driver_assigned', { driver: e.driver_name, name: carName(e.address) })
     case 'session_finished':
       return t('event.session_finished')
     case 'sector_completed':

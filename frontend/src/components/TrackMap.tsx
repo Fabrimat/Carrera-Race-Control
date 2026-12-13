@@ -9,17 +9,21 @@ import type { RaceState, TrackLayout } from '../lib/types'
 /** Time constants (ms) of the exponential easing toward the estimated position. */
 export const EASE_FORWARD_MS = 120
 export const EASE_BACKWARD_MS = 450
+/** A new crossing further ahead than this (lap fraction) jumps; a nearer one glides. */
+export const SNAP_LIMIT = 0.15
 const FLASH_MS = 450
 
 /**
- * One animation step of a car dot. `snap` (a new crossing just arrived) jumps forward at
- * once; otherwise the dot eases toward the target, and a target that lies behind the dot is
- * approached much more slowly so a resync never visibly throws the car backwards.
+ * One animation step of a car dot. On `snap` (a new crossing just arrived) a car that
+ * reached the sensor a little earlier than estimated glides there quickly instead of
+ * jumping; only a large gap (first sighting, after the pit lane) jumps at once. Otherwise
+ * the dot eases toward the target, and a target that lies behind the dot is approached
+ * much more slowly so a resync never visibly throws the car backwards.
  * Distances use shortestDelta, so the 1 -> 0 wrap at the line is crossed smoothly.
  */
 export function stepDot(current: number, target: number, dtMs: number, snap: boolean): number {
   const delta = shortestDelta(current, target)
-  if (snap && delta >= 0) return target
+  if (snap && delta > SNAP_LIMIT) return target
   const tau = delta >= 0 ? EASE_FORWARD_MS : EASE_BACKWARD_MS
   const next = current + delta * (1 - Math.exp(-Math.max(0, dtMs) / tau))
   return ((next % 1) + 1) % 1

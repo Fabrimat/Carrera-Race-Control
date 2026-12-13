@@ -162,3 +162,34 @@ def test_unknown_check_lane_without_a_line_crossing_is_skipped() -> None:
 def test_clock_before_anchor_is_measured_not_negative() -> None:
     c = car(last_crossing=Crossing(sensor=1, race_time_ms=1000), segment_estimates={"1>1": 5000})
     assert estimate_positions(state(c), layout(), 900)[0].confidence == "measured"
+
+
+def test_sensor_nobody_reports_is_skipped_after_two_laps() -> None:
+    # S2 is drawn on the map but never reported (not installed / simulator without it).
+    lay = layout((2, 0.3), (3, 0.6))
+    c = car(
+        laps=2,
+        best_lap_ms=6000,
+        last_crossing=Crossing(sensor=3, race_time_ms=10_000),
+        segment_estimates={"3>1": 2400},
+    )
+    pos = estimate_positions(state(c), lay, 11_000)[0]
+    assert (pos.from_sensor, pos.to_sensor) == (3, 1)
+    line = car(1, laps=2, best_lap_ms=6000, last_crossing=Crossing(sensor=1, race_time_ms=10_000))
+    pos = estimate_positions(state(c, line), lay, 11_000)[1]
+    assert (pos.from_sensor, pos.to_sensor) == (1, 3)  # runs past the silent S2 to S3
+
+
+def test_no_reported_sensor_at_all_means_full_laps() -> None:
+    lay = layout((2, 0.3), (3, 0.6))
+    c = car(laps=3, best_lap_ms=6000, last_crossing=Crossing(sensor=1, race_time_ms=10_000))
+    pos = estimate_positions(state(c), lay, 11_000)[0]
+    assert (pos.from_sensor, pos.to_sensor) == (1, 1)
+    assert pos.expected_ms == 6000
+
+
+def test_declared_sensors_are_kept_during_the_first_laps() -> None:
+    lay = layout((2, 0.3), (3, 0.6))
+    c = car(laps=1, best_lap_ms=6000, last_crossing=Crossing(sensor=1, race_time_ms=10_000))
+    pos = estimate_positions(state(c), lay, 11_000)[0]
+    assert (pos.from_sensor, pos.to_sensor) == (1, 2)

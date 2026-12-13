@@ -297,6 +297,20 @@ def test_check_lanes_emit_sensors_at_the_right_fractions():
         assert abs((at3 - lines[0]) / lap - 0.66) < 0.05
 
 
+def test_check_lanes_can_be_set_while_running():
+    # A layout drawn after connecting: the next laps get the sensors without reconnecting.
+    track = SimulatorTrack(num_cars=1, seed=3, double_trigger_rate=0, fuel=False)
+    early = [m.sector for _, m in take(track, 30_000) if isinstance(m, Timer)]
+    assert set(early) == {1}
+    track.set_check_lanes([0.4, 0.7])
+    late = [m.sector for _, m in take(track, 40_000) if isinstance(m, Timer)]
+    assert {2, 3} <= set(late)
+    with pytest.raises(ValueError):
+        track.set_check_lanes([0.0])
+    with pytest.raises(ValueError):
+        track.set_check_lanes([0.2, 0.5, 0.8])
+
+
 def test_check_lanes_are_reproducible_and_feed_the_engine():
     def run():
         track = SimulatorTrack(

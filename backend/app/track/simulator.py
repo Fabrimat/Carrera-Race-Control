@@ -342,6 +342,17 @@ class SimulatorTrack:
         self._connected = False
         self._closed = False
 
+    def set_check_lanes(self, check_lanes: list[float]) -> None:
+        """Move the simulated Check Lanes (sensor-number order: index 0 = sensor 2).
+
+        Takes effect from each car's next lap: a layout drawn or edited while the simulator
+        is connected then gets its sensor crossings without reconnecting.
+        """
+        lanes = list(check_lanes)
+        if len(lanes) > 2 or not all(0 < f < 1 for f in lanes):
+            raise ValueError("check_lanes: at most two fractions, each strictly between 0 and 1")
+        self._core.check_lanes = lanes
+
     # ---- TrackInterface
 
     @property

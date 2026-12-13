@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { detectLanguage, translate, type Params, type TKey } from '../i18n'
 import type { CameraPosition } from './camera/position'
 import type {
+  CarState,
   CommentaryLine,
   ConnectionInfo,
   Driver,
@@ -110,6 +111,18 @@ export interface AppState extends LiveState {
   clearCamera: () => void
 }
 
+/**
+ * Stamp the event with who drove each car at that moment, so the log keeps naming the
+ * driver who did it even after the assignments change.
+ */
+function withDrivers(e: RaceEvent, cars: CarState[]): RaceEvent {
+  const drivers: Record<number, string> = {}
+  for (const c of cars) if (c.driver_name) drivers[c.address] = c.driver_name
+  // A new assignment takes effect with this very event.
+  if (e.type === 'driver_assigned') drivers[e.address] = e.driver_name
+  return Object.keys(drivers).length > 0 ? { ...e, drivers } : e
+}
+
 /** Pure reducer for WebSocket messages: returns the changed slice of LiveState. */
 export function reduceMessage(s: LiveState, m: WsMessage): Partial<LiveState> {
   switch (m.type) {
@@ -125,7 +138,7 @@ export function reduceMessage(s: LiveState, m: WsMessage): Partial<LiveState> {
     case 'connection':
       return { connection: m.data }
     case 'event': {
-      const events = [...s.events, m.data].slice(-MAX_EVENTS)
+      const events = [...s.events, withDrivers(m.data, s.race.cars)].slice(-MAX_EVENTS)
       if (m.data.type !== 'driver_assigned') return { events }
       const e = m.data
       return {

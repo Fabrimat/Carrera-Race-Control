@@ -39,7 +39,7 @@ def estimate_positions(
     if layout is None:
         return {}
     positions = sensor_positions(layout)
-    order = driving_order(layout)
+    order = _reporting_order(state, driving_order(layout))
     result: dict[int, TrackPosition] = {}
     for car in state.cars:
         crossing = car.last_crossing
@@ -78,6 +78,28 @@ def estimate_positions(
             confidence=confidence,
         )
     return result
+
+
+SILENT_AFTER_LAPS = 2  # a declared sensor nobody reported by then is skipped
+
+
+def _reporting_order(state: RaceState, order: list[int]) -> list[int]:
+    """Driving order without the layout sensors the Control Unit never reports.
+
+    A sensor drawn on the map but not installed (or not wired, or a simulator started before
+    the map was drawn) would otherwise stop every dot just before it until the line jumps it
+    forward again. Once a car has driven SILENT_AFTER_LAPS laps, a sensor no car has crossed
+    and no learned stretch touches is left out, so the dot runs on to the next real sensor.
+    """
+    if not any(car.laps >= SILENT_AFTER_LAPS for car in state.cars):
+        return order
+    seen = {1}
+    for car in state.cars:
+        if car.last_crossing is not None:
+            seen.add(car.last_crossing.sensor)
+        for key in car.segment_estimates:
+            seen.update(int(n) for n in key.split(">") if n.isdigit())
+    return [n for n in order if n in seen]
 
 
 def _expected_ms(car: CarState, state: RaceState, key: str, stretch: float) -> int | None:

@@ -1206,6 +1206,27 @@ def test_simulator_gets_check_lanes_from_env_then_layout(
     assert ctl._default_track("simulator", None).check_lanes == [0.33, 0.66]  # type: ignore[attr-defined]
 
 
+class _LiveSim:
+    def __init__(self) -> None:
+        self.lanes: list[list[float]] = []
+
+    def set_check_lanes(self, lanes: list[float]) -> None:
+        self.lanes.append(list(lanes))
+
+
+def test_connected_simulator_follows_layout_changes(tmp_path: Path) -> None:
+    store = RaceStore(":memory:")
+    ctl = make_controller(tmp_path, store=store)
+    sim = _LiveSim()
+    ctl._track = sim  # type: ignore[assignment]
+    ctl.save_layout(_layout("default", (3, 0.7), (2, 0.2)))
+    assert sim.lanes[-1] == [0.2, 0.7]  # sensor-number order
+    ctl.save_layout(_layout("other", (2, 0.5)))  # not the current layout
+    assert len(sim.lanes) == 1
+    ctl.delete_layout("default")
+    assert sim.lanes[-1] == []
+
+
 def test_simulator_without_check_lane_support_is_still_built(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
