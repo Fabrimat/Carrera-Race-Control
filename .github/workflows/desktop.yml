@@ -109,6 +109,13 @@ jobs:
         if: matrix.os == 'mac'
         run: uv python install "cpython-3.12-macos-${{ matrix.arch == 'arm64' && 'aarch64' || 'x86_64' }}"
 
+      # setup-python's Linux CPython is built for x86-64-v3 (AVX2) on current runners and dies with
+      # SIGILL on CPUs without AVX2 (Pentium, Celeron, older Core). The bundled interpreter must run
+      # on any x86-64, so use uv's baseline python-build-standalone build instead.
+      - name: Install a baseline Python (Linux)
+        if: matrix.os == 'linux'
+        run: uv python install "cpython-3.12-linux-${{ matrix.arch == 'arm64' && 'aarch64' || 'x86_64' }}-gnu"
+
       # electron-builder only ships an x86_64 fpm (used for .deb): use the system one on ARM64.
       - name: Install fpm (Linux ARM64)
         if: matrix.os == 'linux' && matrix.arch == 'arm64'
@@ -131,7 +138,7 @@ jobs:
         working-directory: desktop
         env:
           CARRERA_ARCH: ${{ matrix.arch }}
-          UV_PYTHON: ${{ matrix.os == 'mac' && format('cpython-3.12-macos-{0}', matrix.arch == 'arm64' && 'aarch64' || 'x86_64') || steps.py.outputs.python-path }}
+          UV_PYTHON: ${{ matrix.os == 'mac' && format('cpython-3.12-macos-{0}', matrix.arch == 'arm64' && 'aarch64' || 'x86_64') || matrix.os == 'linux' && format('cpython-3.12-linux-{0}-gnu', matrix.arch == 'arm64' && 'aarch64' || 'x86_64') || steps.py.outputs.python-path }}
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
           USE_SYSTEM_FPM: ${{ matrix.os == 'linux' && matrix.arch == 'arm64' && 'true' || 'false' }}
         run: npm run dist
